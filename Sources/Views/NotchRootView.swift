@@ -60,6 +60,10 @@ private struct CompactView: View {
     @EnvironmentObject var homework: HomeworkService
 
     private let flank: CGFloat = 72
+    /// The Claude buddy needs room for a word, so the left flank grows.
+    private let buddyFlank: CGFloat = 150
+
+    private var showBuddy: Bool { prefs.moduleClaudeBuddy }
 
     private var showMusic: Bool { prefs.moduleNowPlaying && np.info.hasContent }
     private var showTimer: Bool { prefs.moduleTimer && pomo.isRunning }
@@ -72,17 +76,21 @@ private struct CompactView: View {
     var body: some View {
         HStack(spacing: 0) {
             leading
-                .frame(width: flank, height: state.notchSize.height)
+                .frame(width: showBuddy ? buddyFlank : flank, height: state.notchSize.height)
             Spacer(minLength: 0)
                 .frame(width: state.notchSize.width)
-            trailing
-                .frame(width: flank, height: state.notchSize.height)
+            trailing   // same width as leading so the gap stays centered on the notch
+                .frame(width: showBuddy ? buddyFlank : flank, height: state.notchSize.height)
         }
         .frame(height: state.notchSize.height)
     }
 
     @ViewBuilder private var leading: some View {
-        if showMusic {
+        if showBuddy {
+            ClaudeBuddyCompact(height: state.notchSize.height)
+                .padding(.trailing, 8)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        } else if showMusic {
             Artwork(image: np.info.artwork, size: state.notchSize.height - 8)
                 .padding(.trailing, 6)
                 .frame(maxWidth: .infinity, alignment: .trailing)

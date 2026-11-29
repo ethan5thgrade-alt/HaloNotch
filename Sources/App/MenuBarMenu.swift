@@ -31,6 +31,7 @@ struct MenuBarMenu: View {
             Toggle("Clock & Calendar", isOn: $prefs.moduleClock)
             Toggle("Timer", isOn: $prefs.moduleTimer)
             Toggle("School", isOn: $prefs.moduleSchool)
+            Toggle("Claude buddy", isOn: $prefs.moduleClaudeBuddy)
 
             Divider()
 

@@ -53,6 +53,7 @@ final class Preferences: ObservableObject {
         static let modClock = "moduleClock"
         static let modTimer = "moduleTimer"
         static let modSchool = "moduleSchool"
+        static let modClaudeBuddy = "moduleClaudeBuddy"
         static let notchWidthPadding = "notchWidthPadding"
         static let alexaAutoConnect = "alexaAutoConnect"
         static let alexaDeviceName = "alexaDeviceName"
@@ -81,6 +82,8 @@ final class Preferences: ObservableObject {
     @Published var moduleClock: Bool { didSet { d.set(moduleClock, forKey: K.modClock) } }
     @Published var moduleTimer: Bool { didSet { d.set(moduleTimer, forKey: K.modTimer) } }
     @Published var moduleSchool: Bool { didSet { d.set(moduleSchool, forKey: K.modSchool) } }
+    /// Animated Claude critter + status word on the left of the notch.
+    @Published var moduleClaudeBuddy: Bool { didSet { d.set(moduleClaudeBuddy, forKey: K.modClaudeBuddy) } }
 
     /// Extra width added to each side of the detected notch (only used when no
     /// physical notch exists and we synthesize a floating pill).
@@ -110,6 +113,7 @@ final class Preferences: ObservableObject {
         moduleClock = d.object(forKey: K.modClock) as? Bool ?? true
         moduleTimer = d.object(forKey: K.modTimer) as? Bool ?? true
         moduleSchool = d.object(forKey: K.modSchool) as? Bool ?? true
+        moduleClaudeBuddy = d.object(forKey: K.modClaudeBuddy) as? Bool ?? true
         notchWidthPadding = d.object(forKey: K.notchWidthPadding) as? Double ?? 0
         launchAtLogin = d.object(forKey: K.launchAtLogin) as? Bool ?? false
         alexaAutoConnect = d.object(forKey: K.alexaAutoConnect) as? Bool ?? false
