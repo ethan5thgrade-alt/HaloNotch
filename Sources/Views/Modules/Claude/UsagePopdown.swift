@@ -29,7 +29,8 @@ struct UsagePopdown: View {
         .padding(14)
         .frame(width: Self.size.width, alignment: .leading)
         .environment(\.colorScheme, .dark)
-        .background(GlassSurface(cornerRadius: 18))
+        .shadow(color: .black.opacity(0.35), radius: 2, y: 1)   // readable on light wallpaper
+        .background(GlassSurface(cornerRadius: 18, clear: true))
     }
 
     private var header: some View {

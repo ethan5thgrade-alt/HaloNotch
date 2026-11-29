@@ -13,11 +13,15 @@ final class BuddyCornerController {
     private static let closedWindow = CGSize(width: 55, height: 64)
     /// Room for the usage card above the tile while it's open.
     private static let openSize = CGSize(width: 252, height: 320)
-    /// Bottom-left corner, on the Dock row (tile bottom 6pt above the screen
-    /// edge, like the Dock's own tiles). Far enough left that the Dock, which
-    /// re-centers as apps open, never reaches it.
+    /// Fallback spot on the Dock row (tile bottom 6pt above the screen edge,
+    /// like the Dock's own tiles) when the Dock can't be read.
     private static let tileOrigin = CGPoint(x: 14, y: 6)
+    /// The Dock draws its battery + weather tiles at a fixed offset left of
+    /// its first app icon: battery starts 136pt left of it. Sit one tile gap
+    /// (10pt) left of the battery tile.
+    private static let offsetFromFirstApp: CGFloat = 136 + 10 + 55
     private var poll: Timer?
+    private var dockWatch: Timer?
 
     private var panel: NotchPanel?
     private var outsideClick: Any?
@@ -34,6 +38,21 @@ final class BuddyCornerController {
             .sink { [weak self] _ in self?.place() }
             .store(in: &bag)
 
+        // The Dock re-centers as apps open and quit; follow it once its
+        // slide animation settles.
+        let ws = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
+            ws.publisher(for: name)
+                .sink { [weak self] _ in
+                    for d in [0.4, 1.2] {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + d) { self?.place() }
+                    }
+                }
+                .store(in: &bag)
+        }
+        // Backup for Dock changes that post no notification (pinning, resizing).
+        dockWatch = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.place() }
+
         // A click anywhere outside our windows closes the card.
         outsideClick = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] _ in
             guard let self, self.state.usageOpen else { return }
@@ -46,7 +65,7 @@ final class BuddyCornerController {
             let p = NotchPanel(contentRect: CGRect(origin: .zero, size: Self.pillSize))
             p.level = NSWindow.Level(rawValue: NSWindow.Level.dock.rawValue + 1)   // on the Dock row, above the Dock
             p.ignoresMouseEvents = false
-            let host = NSHostingView(rootView: BuddyCornerView(toggle: { [weak self] in
+            let host = FirstClickHostingView(rootView: BuddyCornerView(toggle: { [weak self] in
                 guard let self else { return }
                 self.setOpen(!self.state.usageOpen)
             }).environmentObject(state))
@@ -95,10 +114,52 @@ final class BuddyCornerController {
         let screen = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main ?? NSScreen.screens[0]
         let f = screen.frame
         let size = state.usageOpen ? Self.openSize : Self.closedWindow
-        let x = f.minX + Self.tileOrigin.x
-        panel.setFrame(CGRect(x: x, y: f.minY + Self.tileOrigin.y,
-                              width: size.width, height: size.height), display: true)
+        var x = f.minX + Self.tileOrigin.x
+        if let first = Self.firstDockItemX() {
+            x = max(x, f.minX + first - Self.offsetFromFirstApp)
+        }
+        let frame = CGRect(x: x, y: f.minY + Self.tileOrigin.y, width: size.width, height: size.height)
+        guard panel.frame != frame else { return }
+        panel.setFrame(frame, display: true)
     }
+
+    /// Left edge (screen points from the left) of the Dock's first app icon,
+    /// read through Accessibility. nil if that isn't allowed or the Dock is
+    /// on the side.
+    private static var lastTrusted: Bool?
+    private static func firstDockItemX() -> CGFloat? {
+        let trusted = AXIsProcessTrusted()
+        if trusted != lastTrusted {
+            if lastTrusted == nil && !trusted {
+                // Ask once per launch; macOS shows its own Accessibility prompt.
+                let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+                _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+            }
+            lastTrusted = trusted
+        }
+        guard trusted,
+              let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first
+        else { return nil }
+        let app = AXUIElementCreateApplication(dock.processIdentifier)
+        var kids: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXChildrenAttribute as CFString, &kids) == .success,
+              let list = (kids as? [AXUIElement])?.first else { return nil }
+        var items: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(list, kAXChildrenAttribute as CFString, &items) == .success,
+              let first = (items as? [AXUIElement])?.first else { return nil }
+        var pos: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(first, kAXPositionAttribute as CFString, &pos) == .success,
+              let pos, CFGetTypeID(pos) == AXValueGetTypeID() else { return nil }
+        var pt = CGPoint.zero
+        AXValueGetValue(pos as! AXValue, .cgPoint, &pt)
+        return pt.x
+    }
+}
+
+/// Takes the first click even though the panel never becomes key, so one
+/// click always opens the card.
+private final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 /// Pill + (when open) the usage card stacked above it, pinned bottom-left.
