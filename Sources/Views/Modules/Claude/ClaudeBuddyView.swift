@@ -11,7 +11,9 @@ struct ClaudeBuddyCompact: View {
     var body: some View {
         TimelineView(.animation(minimumInterval: 0.12)) { tl in
             ClaudeBuddyRow(t: tl.date.timeIntervalSinceReferenceDate, height: height)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

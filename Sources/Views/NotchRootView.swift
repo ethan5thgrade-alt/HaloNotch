@@ -75,13 +75,18 @@ private struct CompactView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            leading
+            // Each flank is a real box even when its content is empty. A
+            // .frame() on an empty @ViewBuilder vanishes, which un-centers
+            // the whole row and slides the left flank under the notch.
+            Color.clear
                 .frame(width: showBuddy ? buddyFlank : flank, height: state.notchSize.height)
+                .overlay { leading }
                 .clipped()
-            Spacer(minLength: 0)
-                .frame(width: state.notchSize.width)
-            trailing   // same width as leading so the gap stays centered on the notch
+            Color.clear
+                .frame(width: state.notchSize.width, height: state.notchSize.height)
+            Color.clear   // same width as leading so the gap stays centered on the notch
                 .frame(width: showBuddy ? buddyFlank : flank, height: state.notchSize.height)
+                .overlay { trailing }
         }
         .frame(height: state.notchSize.height)
     }
@@ -91,6 +96,7 @@ private struct CompactView: View {
             ClaudeBuddyCompact(height: state.notchSize.height)
                 .padding(.leading, 4)
                 .padding(.trailing, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
         } else if showMusic {
             Artwork(image: np.info.artwork, size: state.notchSize.height - 8)
                 .padding(.trailing, 6)
