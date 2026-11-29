@@ -156,7 +156,7 @@ final class BuddyCornerController {
     }
 }
 
-/// Takes the first click even though the panel never becomes key, so one
+/// Takes the first click even though the panel never becomes key, so a single
 /// click always opens the card.
 private final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -190,7 +190,7 @@ private struct BuddyCornerView: View {
         ClaudeTile()
             .contentShape(Rectangle())
             .onTapGesture(perform: toggle)
-            .help("Claude usage")
+            .help("Claude weekly usage")
     }
 }
 

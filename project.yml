@@ -12,9 +12,13 @@ settings:
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
     PRODUCT_NAME: HaloNotch
-    CODE_SIGN_STYLE: Automatic
-    CODE_SIGN_IDENTITY: "-"        # ad-hoc local signing
-    CODE_SIGNING_REQUIRED: "NO"
+    # Signed with a local self-signed certificate ("HaloNotch Local Signing",
+    # login keychain, trusted for code signing) so macOS permissions like
+    # Accessibility survive rebuilds. Ad-hoc signatures change every build.
+    # No certificate on this Mac? Set CODE_SIGN_IDENTITY back to "-".
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "HaloNotch Local Signing"
+    DEVELOPMENT_TEAM: ""
     ENABLE_HARDENED_RUNTIME: "NO"  # keep local dev friction-free
     DEAD_CODE_STRIPPING: "YES"
 
