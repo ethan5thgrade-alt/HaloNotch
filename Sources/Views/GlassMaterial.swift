@@ -28,12 +28,15 @@ struct VisualEffectView: NSViewRepresentable {
 /// on earlier macOS it falls back to system vibrancy with a hairline rim.
 struct GlassSurface: View {
     var cornerRadius: CGFloat = 24
+    /// Clear Liquid Glass (see-through, like the Dock's widgets) instead of
+    /// the frosted regular variant.
+    var clear = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         if #available(macOS 26.0, *) {
             Color.clear
-                .glassEffect(.regular, in: shape)
+                .glassEffect(clear ? .clear : .regular, in: shape)
         } else {
             VisualEffectView(material: .hudWindow, blending: .behindWindow)
                 .clipShape(shape)

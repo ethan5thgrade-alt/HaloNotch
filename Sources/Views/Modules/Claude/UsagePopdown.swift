@@ -28,16 +28,8 @@ struct UsagePopdown: View {
         }
         .padding(14)
         .frame(width: Self.size.width, alignment: .leading)
-        .background(
-            ZStack {
-                GlassSurface(cornerRadius: 18)
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(.black.opacity(0.55))   // smoked tint, same as the tray
-            }
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .shadow(color: .black.opacity(0.35), radius: 16, y: 8)
         .environment(\.colorScheme, .dark)
+        .background(GlassSurface(cornerRadius: 18))
     }
 
     private var header: some View {
@@ -80,15 +72,11 @@ struct UsagePopdown: View {
                 }
             }
             .frame(height: 5)
-            Group {
-                if let r = l.resetsAt {
-                    Text("Resets \(Self.resetLabel(r))")
-                } else if l.id == "five_hour" {
-                    Text("Not started. Begins with your next message")
-                }
+            if let r = l.resetsAt {
+                Text("Resets \(Self.resetLabel(r))")
+                .font(.system(size: 9.5, weight: .medium))
+                .foregroundStyle(.white.opacity(0.5))
             }
-            .font(.system(size: 9.5, weight: .medium))
-            .foregroundStyle(.white.opacity(0.5))
         }
     }
 

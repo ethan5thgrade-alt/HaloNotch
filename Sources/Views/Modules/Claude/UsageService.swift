@@ -114,11 +114,7 @@ final class UsageService: ObservableObject {
             out.append(Limit(id: key, title: title, percent: u,
                              resetsAt: Self.date(w["resets_at"])))
         }
-        window("five_hour", "Session (5h)")
-        if !out.contains(where: { $0.id == "five_hour" }) {
-            // No window running yet: the 5h clock starts with your next message.
-            out.append(Limit(id: "five_hour", title: "Session (5h)", percent: 0, resetsAt: nil))
-        }
+        // No 5-hour session row: that limit doesn't apply on this plan.
         window("seven_day", "Weekly")
         window("seven_day_opus", "Weekly · Opus")
         window("seven_day_sonnet", "Weekly · Sonnet")

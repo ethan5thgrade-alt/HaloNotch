@@ -60,7 +60,8 @@ final class BuddyCornerController {
         // Keep the % on the tile fresh (cached value shows instantly).
         UsageService.shared.refresh()
         poll?.invalidate()
-        poll = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { _ in
+        // 2 min: about as live as the usage endpoint allows without 429s.
+        poll = Timer.scheduledTimer(withTimeInterval: 120, repeats: true) { _ in
             UsageService.shared.refresh()
         }
     }
@@ -79,7 +80,7 @@ final class BuddyCornerController {
             state.usageOpen = true
             place()   // grow the window first so the card has room to animate in
         } else {
-            UsageService.shared.stop()   // stops the card's 2-min refresh; the tile's 5-min poll keeps going
+            UsageService.shared.stop()   // stops the card's refresh; the tile's 2-min poll keeps going
             withAnimation(.easeOut(duration: 0.15)) { state.usageOpen = false }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
                 guard let self, !self.state.usageOpen else { return }
@@ -133,13 +134,13 @@ private struct BuddyCornerView: View {
 }
 
 /// Glass square matching the Dock's battery / weather tiles: animated critter
-/// on top, current session usage underneath.
+/// on top, weekly usage underneath.
 private struct ClaudeTile: View {
     @ObservedObject var usage = UsageService.shared
     private let size = BuddyCornerController.pillSize
 
     private var label: String {
-        guard let s = usage.limits.first(where: { $0.id == "five_hour" }) else { return "--" }
+        guard let s = usage.limits.first(where: { $0.id == "seven_day" }) else { return "--" }
         return "\(Int(s.percent.rounded()))%"
     }
 
@@ -155,19 +156,8 @@ private struct ClaudeTile: View {
                 .foregroundStyle(.white)
         }
         .padding(.top, 2)
+        .shadow(color: .black.opacity(0.35), radius: 2, y: 1)   // keeps white text readable on light wallpaper
         .frame(width: size.width, height: size.height)
-        .background(
-            ZStack {
-                GlassSurface(cornerRadius: 14)
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(.white.opacity(0.06))
-            }
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(.white.opacity(0.14), lineWidth: 0.6)
-        )
-        .environment(\.colorScheme, .dark)
+        .background(GlassSurface(cornerRadius: 14, clear: true))
     }
 }
