@@ -83,36 +83,9 @@ final class NotchWindowController {
         return CGRect(x: s.midX - e.width / 2, y: s.maxY - h, width: e.width, height: h)
     }
 
-    /// The buddy is only a click target while it's on screen.
-    private var buddyClickable: Bool { prefs.moduleClaudeBuddy }
-
-    /// The left flank where the buddy sits.
-    private var buddyRect: CGRect {
-        let s = geo.screen.frame, n = state.notchSize, w = ClaudeBuddyCompact.flankWidth
-        return CGRect(x: s.midX - n.width / 2 - w, y: s.maxY - n.height, width: w, height: n.height)
-    }
-
-    /// The drop-down card (generous height; it's content-sized).
-    private var usageRect: CGRect {
-        let b = buddyRect, h: CGFloat = 200
-        return CGRect(x: b.minX, y: b.minY - 6 - h, width: UsagePopdown.size.width, height: h)
-    }
-
-    private func setUsage(_ on: Bool) {
-        guard state.usageOpen != on else { return }
-        if on { UsageService.shared.start() } else { UsageService.shared.stop() }
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) { state.usageOpen = on }
-        panel?.ignoresMouseEvents = !on && !buddyRect.contains(NSEvent.mouseLocation)
-    }
-
     // MARK: - Open / close
 
     private func handleMove(_ p: CGPoint) {
-        // Over the buddy, catch clicks so they don't fall through to the menu bar.
-        if state.mode == .closed, let panel {
-            let wantClicks = state.usageOpen || (buddyClickable && buddyRect.contains(p))
-            if panel.ignoresMouseEvents == wantClicks { panel.ignoresMouseEvents = !wantClicks }
-        }
         if state.mode == .closed {
             if prefs.openOnHover && notchHoverRect.contains(p) { open() }
         } else {
@@ -122,19 +95,11 @@ final class NotchWindowController {
     }
 
     private func handleDown(_ p: CGPoint) {
-        if state.mode == .closed {
-            if buddyClickable && buddyRect.contains(p) { setUsage(!state.usageOpen); return }
-            if state.usageOpen && !usageRect.contains(p) { setUsage(false) }
-        }
         if state.mode == .closed && !prefs.openOnHover && notchHoverRect.contains(p) { open() }
     }
 
     private func enforceClickThrough() {
         guard let panel else { return }
-        if state.mode == .closed && (state.usageOpen || buddyClickable) {
-            panel.ignoresMouseEvents = false   // keep the buddy / drop-down clickable
-            return
-        }
         if state.mode == .open {
             if !openRect.insetBy(dx: -16, dy: -16).contains(NSEvent.mouseLocation) { close() }
         } else if !panel.ignoresMouseEvents, Date().timeIntervalSince(closedAt) > 0.5 {
@@ -143,7 +108,6 @@ final class NotchWindowController {
     }
 
     private func open() {
-        if state.usageOpen { setUsage(false) }
         panel?.ignoresMouseEvents = false
         withAnimation(prefs.openAnimation) {
             state.mode = .open

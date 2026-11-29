@@ -29,23 +29,10 @@ struct NotchRootView: View {
 
                 // 3) The black notch strip.
                 NotchStrip(open: open)
-
-                // 4) Claude usage drop-down, under the buddy on the left.
-                if state.usageOpen && !open {
-                    UsagePopdown()
-                        .offset(x: usageOffsetX, y: state.notchSize.height + 6)
-                        .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
-                }
             }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    }
-
-    /// Lines the card's left edge up with the left edge of the buddy flank.
-    private var usageOffsetX: CGFloat {
-        let flankLeft = -(state.notchSize.width / 2 + ClaudeBuddyCompact.flankWidth)
-        return flankLeft + UsagePopdown.size.width / 2
     }
 }
 
@@ -73,10 +60,6 @@ private struct CompactView: View {
     @EnvironmentObject var homework: HomeworkService
 
     private let flank: CGFloat = 72
-    /// The Claude buddy needs room for a word, so the left flank grows.
-    private let buddyFlank: CGFloat = ClaudeBuddyCompact.flankWidth
-
-    private var showBuddy: Bool { prefs.moduleClaudeBuddy }
 
     private var showMusic: Bool { prefs.moduleNowPlaying && np.info.hasContent }
     private var showTimer: Bool { prefs.moduleTimer && pomo.isRunning }
@@ -92,34 +75,20 @@ private struct CompactView: View {
             // .frame() on an empty @ViewBuilder vanishes, which un-centers
             // the whole row and slides the left flank under the notch.
             Color.clear
-                .frame(width: showBuddy ? buddyFlank : flank, height: state.notchSize.height)
+                .frame(width: flank, height: state.notchSize.height)
                 .overlay { leading }
                 .clipped()
-                // Solid black behind the buddy so long app menus (File … Help)
-                // don't show through it; reads as part of the notch.
-                .background(alignment: .trailing) {
-                    if showBuddy {
-                        UnevenRoundedRectangle(bottomLeadingRadius: 12, style: .continuous)
-                            .fill(Color.black)
-                            .padding(.trailing, -14)   // tuck under the notch strip, no seam
-                    }
-                }
             Color.clear
                 .frame(width: state.notchSize.width, height: state.notchSize.height)
             Color.clear   // same width as leading so the gap stays centered on the notch
-                .frame(width: showBuddy ? buddyFlank : flank, height: state.notchSize.height)
+                .frame(width: flank, height: state.notchSize.height)
                 .overlay { trailing }
         }
         .frame(height: state.notchSize.height)
     }
 
     @ViewBuilder private var leading: some View {
-        if showBuddy {
-            ClaudeBuddyCompact(height: state.notchSize.height)
-                .padding(.leading, 4)
-                .padding(.trailing, 6)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } else if showMusic {
+        if showMusic {
             Artwork(image: np.info.artwork, size: state.notchSize.height - 8)
                 .padding(.trailing, 6)
                 .frame(maxWidth: .infinity, alignment: .trailing)

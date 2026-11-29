@@ -22,6 +22,7 @@ struct HaloNotchApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var windowController: NotchWindowController?
+    private let buddy = BuddyCornerController()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Belt-and-suspenders: guarantee no Dock icon even if Info.plist is stale.
@@ -30,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let controller = NotchWindowController()
         controller.show()
         windowController = controller
+        buddy.start()
 
         // Kick off the services the enabled modules depend on.
         let prefs = Preferences.shared
@@ -47,9 +49,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Dev aid: `--demo-usage` drops the Claude usage card down on launch.
         if CommandLine.arguments.contains("--demo-usage") {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                UsageService.shared.start()
-                withAnimation { NotchState.shared.usageOpen = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [buddy] in
+                buddy.setOpen(true)
             }
         }
     }

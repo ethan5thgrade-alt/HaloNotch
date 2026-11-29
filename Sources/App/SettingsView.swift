@@ -74,7 +74,7 @@ struct SettingsView: View {
                     }
                 Toggle("Clock & calendar", isOn: $prefs.moduleClock)
                 Toggle("Timer / Pomodoro", isOn: $prefs.moduleTimer)
-                Toggle("Claude buddy (left of notch)", isOn: $prefs.moduleClaudeBuddy)
+                Toggle("Claude buddy (bottom left)", isOn: $prefs.moduleClaudeBuddy)
                 Toggle("School schedule", isOn: $prefs.moduleSchool)
                     .onChange(of: prefs.moduleSchool) { _, on in
                         if on { ScheduleService.shared.start(); HomeworkService.shared.start() }
