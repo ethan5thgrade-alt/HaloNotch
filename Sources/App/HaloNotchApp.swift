@@ -45,6 +45,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 withAnimation(prefs.openAnimation) { NotchState.shared.mode = .open }
             }
         }
+        // Dev aid: `--demo-usage` drops the Claude usage card down on launch.
+        if CommandLine.arguments.contains("--demo-usage") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                UsageService.shared.start()
+                withAnimation { NotchState.shared.usageOpen = true }
+            }
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {

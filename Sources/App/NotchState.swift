@@ -26,6 +26,9 @@ final class NotchState: ObservableObject {
     /// True while the tray is showing the school schedule + homework panel.
     @Published var schoolMode = false
 
+    /// True while the Claude usage drop-down is showing under the buddy.
+    @Published var usageOpen = false
+
     private init() {}
 
     func open()  { if mode != .open  { mode = .open  } }

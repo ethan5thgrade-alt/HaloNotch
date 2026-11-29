@@ -5,6 +5,9 @@ import SwiftUI
 struct ClaudeBuddyCompact: View {
     var height: CGFloat
 
+    /// Width of the left flank the buddy lives in (also its click target).
+    static let flankWidth: CGFloat = 170
+
     /// Claude's orange.
     static let orange = Color(red: 0.851, green: 0.467, blue: 0.341)
 

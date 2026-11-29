@@ -29,10 +29,23 @@ struct NotchRootView: View {
 
                 // 3) The black notch strip.
                 NotchStrip(open: open)
+
+                // 4) Claude usage drop-down, under the buddy on the left.
+                if state.usageOpen && !open {
+                    UsagePopdown()
+                        .offset(x: usageOffsetX, y: state.notchSize.height + 6)
+                        .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
+                }
             }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    /// Lines the card's left edge up with the left edge of the buddy flank.
+    private var usageOffsetX: CGFloat {
+        let flankLeft = -(state.notchSize.width / 2 + ClaudeBuddyCompact.flankWidth)
+        return flankLeft + UsagePopdown.size.width / 2
     }
 }
 
@@ -61,7 +74,7 @@ private struct CompactView: View {
 
     private let flank: CGFloat = 72
     /// The Claude buddy needs room for a word, so the left flank grows.
-    private let buddyFlank: CGFloat = 170
+    private let buddyFlank: CGFloat = ClaudeBuddyCompact.flankWidth
 
     private var showBuddy: Bool { prefs.moduleClaudeBuddy }
 
