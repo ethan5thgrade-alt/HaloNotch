@@ -26,22 +26,23 @@ struct ClaudeBuddyRow: View {
     static let wordSeconds = 3.2
 
     var body: some View {
-        HStack(spacing: 5) {
+        // Fixed positions: critter, then star, then the word starting at the
+        // same x every time. Only the word's right end moves.
+        HStack(spacing: 0) {
+            PixelClaude(t: t)
+                .frame(width: 20, height: height - 12)
             Text(Self.starFrames[Int(t / 0.12) % Self.starFrames.count])
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(ClaudeBuddyCompact.orange)
-                .frame(width: 11)
+                .frame(width: 14)
+                .padding(.leading, 6)
             Text(ClaudeVerbs.word(at: t, every: Self.wordSeconds) + "…")
-                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .foregroundStyle(ClaudeBuddyCompact.orange)
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .layoutPriority(1)
-            PixelClaude(t: t)
-                .frame(width: 20, height: height - 12)
+                .padding(.leading, 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        // Never wider than the flank, so nothing slides under the notch.
-        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 }
 

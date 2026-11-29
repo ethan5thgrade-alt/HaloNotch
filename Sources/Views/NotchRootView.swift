@@ -61,7 +61,7 @@ private struct CompactView: View {
 
     private let flank: CGFloat = 72
     /// The Claude buddy needs room for a word, so the left flank grows.
-    private let buddyFlank: CGFloat = 150
+    private let buddyFlank: CGFloat = 170
 
     private var showBuddy: Bool { prefs.moduleClaudeBuddy }
 
@@ -89,8 +89,8 @@ private struct CompactView: View {
     @ViewBuilder private var leading: some View {
         if showBuddy {
             ClaudeBuddyCompact(height: state.notchSize.height)
-                .padding(.trailing, 8)
-                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.leading, 4)
+                .padding(.trailing, 6)
         } else if showMusic {
             Artwork(image: np.info.artwork, size: state.notchSize.height - 8)
                 .padding(.trailing, 6)
