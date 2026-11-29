@@ -25,6 +25,8 @@ struct NowPlayingView: View {
                     .lineLimit(1)
                 Spacer(minLength: 6)
                 controls
+                Spacer(minLength: 6)
+                QuickPlaylistsRow(chipSize: 24)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -80,13 +82,16 @@ struct NowPlayingView: View {
     }
 
     private var empty: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 10) {
+            Spacer(minLength: 0)
             Image(systemName: "music.note")
                 .font(.system(size: 26))
                 .foregroundStyle(.white.opacity(0.4))
             Text("Nothing playing")
                 .font(.system(size: 13))
                 .foregroundStyle(.white.opacity(0.5))
+            Spacer(minLength: 0)
+            QuickPlaylistsRow(chipSize: 28)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
