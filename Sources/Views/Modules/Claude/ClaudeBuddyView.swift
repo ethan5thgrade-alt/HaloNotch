@@ -8,33 +8,40 @@ struct ClaudeBuddyCompact: View {
     /// Claude's orange.
     static let orange = Color(red: 0.851, green: 0.467, blue: 0.341)
 
-    /// The star glyph frames Claude Code's spinner cycles through.
-    private static let starFrames = ["·", "✢", "✳", "✶", "✻", "✽", "✻", "✶", "✳", "✢"]
-
-    /// How long each word stays up.
-    private static let wordSeconds = 3.2
-
     var body: some View {
         TimelineView(.animation(minimumInterval: 0.12)) { tl in
-            let t = tl.date.timeIntervalSinceReferenceDate
-            let star = Self.starFrames[Int(t / 0.12) % Self.starFrames.count]
-            HStack(spacing: 5) {
-                Text(star)
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Self.orange)
-                    .frame(width: 11)
-                Text(ClaudeVerbs.word(at: t, every: Self.wordSeconds) + "…")
-                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Self.orange)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .id(Int(t / Self.wordSeconds))
-                    .transition(.opacity)
-                PixelClaude(t: t)
-                    .frame(width: 20, height: height - 12)
-            }
-            .animation(.easeInOut(duration: 0.25), value: Int(t / Self.wordSeconds))
+            ClaudeBuddyRow(t: tl.date.timeIntervalSinceReferenceDate, height: height)
         }
+    }
+}
+
+/// One frame of the buddy at time `t`.
+struct ClaudeBuddyRow: View {
+    var t: Double
+    var height: CGFloat
+
+    /// The star glyph frames Claude Code's spinner cycles through.
+    private static let starFrames = ["·", "✢", "✳", "✶", "✻", "✽", "✻", "✶", "✳", "✢"]
+    /// How long each word stays up.
+    static let wordSeconds = 3.2
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Text(Self.starFrames[Int(t / 0.12) % Self.starFrames.count])
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(ClaudeBuddyCompact.orange)
+                .frame(width: 11)
+            Text(ClaudeVerbs.word(at: t, every: Self.wordSeconds) + "…")
+                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                .foregroundStyle(ClaudeBuddyCompact.orange)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .layoutPriority(1)
+            PixelClaude(t: t)
+                .frame(width: 20, height: height - 12)
+        }
+        // Never wider than the flank, so nothing slides under the notch.
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 }
 

@@ -77,6 +77,7 @@ private struct CompactView: View {
         HStack(spacing: 0) {
             leading
                 .frame(width: showBuddy ? buddyFlank : flank, height: state.notchSize.height)
+                .clipped()
             Spacer(minLength: 0)
                 .frame(width: state.notchSize.width)
             trailing   // same width as leading so the gap stays centered on the notch
