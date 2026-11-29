@@ -68,12 +68,10 @@ final class HomeworkService: ObservableObject {
 
     // MARK: - Compact notch display
 
-    /// Deadline hint for the closed-notch flank: "missing" beats everything,
-    /// then the soonest due date.
+    /// Deadline hint for the closed-notch flank: the soonest due date of
+    /// work that isn't already missing (missing work never shows here).
     var compactDueLabel: String? {
-        guard !items.isEmpty else { return nil }
-        if items.contains(where: { $0.missing }) { return "missing" }
-        guard let soonest = items.compactMap({ $0.due }).min() else { return nil }
+        guard let soonest = items.filter({ !$0.missing }).compactMap({ $0.due }).min() else { return nil }
         if Calendar.current.isDateInToday(soonest) { return "today" }
         if Calendar.current.isDateInTomorrow(soonest) { return "tmrw" }
         let f = DateFormatter(); f.dateFormat = "M/d"
