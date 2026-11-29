@@ -95,6 +95,15 @@ private struct CompactView: View {
                 .frame(width: showBuddy ? buddyFlank : flank, height: state.notchSize.height)
                 .overlay { leading }
                 .clipped()
+                // Solid black behind the buddy so long app menus (File … Help)
+                // don't show through it; reads as part of the notch.
+                .background(alignment: .trailing) {
+                    if showBuddy {
+                        UnevenRoundedRectangle(bottomLeadingRadius: 12, style: .continuous)
+                            .fill(Color.black)
+                            .padding(.trailing, -14)   // tuck under the notch strip, no seam
+                    }
+                }
             Color.clear
                 .frame(width: state.notchSize.width, height: state.notchSize.height)
             Color.clear   // same width as leading so the gap stays centered on the notch
