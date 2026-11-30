@@ -19,7 +19,8 @@ final class BuddyCornerController {
     /// The Dock draws its battery + weather tiles at a fixed offset left of
     /// its first app icon: battery starts 136pt left of it. Sit one tile gap
     /// (10pt) left of the battery tile.
-    private static let offsetFromFirstApp: CGFloat = 136 + 10 + 55
+    private static let gap: CGFloat = 10
+    private static let offsetFromFirstApp: CGFloat = 136 + gap + 55
     private var poll: Timer?
     private var dockWatch: Timer?
 
@@ -50,8 +51,8 @@ final class BuddyCornerController {
                 }
                 .store(in: &bag)
         }
-        // Backup for Dock changes that post no notification (pinning, resizing).
-        dockWatch = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.place() }
+        // Backup for Dock changes that post no notification (minimizing, pinning, resizing).
+        dockWatch = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.place() }
 
         // A click anywhere outside our windows closes the card.
         outsideClick = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] _ in
@@ -115,19 +116,25 @@ final class BuddyCornerController {
         let f = screen.frame
         let size = state.usageOpen ? Self.openSize : Self.closedWindow
         var x = f.minX + Self.tileOrigin.x
-        if let first = Self.firstDockItemX() {
-            x = max(x, f.minX + first - Self.offsetFromFirstApp)
+        if let dock = Self.dockGeometry() {
+            let left = dock.firstItemX - Self.offsetFromFirstApp
+            let right = dock.listMaxX + Self.gap
+            if left >= Self.tileOrigin.x {
+                x = f.minX + left                       // gap left of the battery tile
+            } else if right + Self.pillSize.width <= f.width - Self.tileOrigin.x {
+                x = f.minX + right                      // Dock too wide: sit past the Trash
+            }
         }
         let frame = CGRect(x: x, y: f.minY + Self.tileOrigin.y, width: size.width, height: size.height)
         guard panel.frame != frame else { return }
         panel.setFrame(frame, display: true)
     }
 
-    /// Left edge (screen points from the left) of the Dock's first app icon,
-    /// read through Accessibility. nil if that isn't allowed or the Dock is
-    /// on the side.
+    /// Left edge of the Dock's first app icon and right edge of its item list
+    /// (screen points from the left), read through Accessibility. nil if that
+    /// isn't allowed or the Dock is on the side.
     private static var lastTrusted: Bool?
-    private static func firstDockItemX() -> CGFloat? {
+    private static func dockGeometry() -> (firstItemX: CGFloat, listMaxX: CGFloat)? {
         let trusted = AXIsProcessTrusted()
         if trusted != lastTrusted {
             if lastTrusted == nil && !trusted {
@@ -147,12 +154,28 @@ final class BuddyCornerController {
         var items: CFTypeRef?
         guard AXUIElementCopyAttributeValue(list, kAXChildrenAttribute as CFString, &items) == .success,
               let first = (items as? [AXUIElement])?.first else { return nil }
-        var pos: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(first, kAXPositionAttribute as CFString, &pos) == .success,
-              let pos, CFGetTypeID(pos) == AXValueGetTypeID() else { return nil }
+        guard let firstX = point(first)?.x,
+              let listX = point(list)?.x,
+              let listW = size(list)?.width else { return nil }
+        return (firstX, listX + listW)
+    }
+
+    private static func point(_ el: AXUIElement) -> CGPoint? {
+        var v: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(el, kAXPositionAttribute as CFString, &v) == .success,
+              let v, CFGetTypeID(v) == AXValueGetTypeID() else { return nil }
         var pt = CGPoint.zero
-        AXValueGetValue(pos as! AXValue, .cgPoint, &pt)
-        return pt.x
+        AXValueGetValue(v as! AXValue, .cgPoint, &pt)
+        return pt
+    }
+
+    private static func size(_ el: AXUIElement) -> CGSize? {
+        var v: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(el, kAXSizeAttribute as CFString, &v) == .success,
+              let v, CFGetTypeID(v) == AXValueGetTypeID() else { return nil }
+        var sz = CGSize.zero
+        AXValueGetValue(v as! AXValue, .cgSize, &sz)
+        return sz
     }
 }
 
