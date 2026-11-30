@@ -28,6 +28,7 @@ final class BuddyCornerController {
     private var outsideClick: Any?
     private var bag = Set<AnyCancellable>()
     private let state = NotchState.shared
+    private let layout = CornerLayout()
 
     func start() {
         Preferences.shared.$moduleClaudeBuddy
@@ -69,7 +70,7 @@ final class BuddyCornerController {
             let host = FirstClickHostingView(rootView: BuddyCornerView(toggle: { [weak self] in
                 guard let self else { return }
                 self.setOpen(!self.state.usageOpen)
-            }).environmentObject(state))
+            }).environmentObject(state).environmentObject(layout))
             host.sizingOptions = []
             host.autoresizingMask = [.width, .height]
             p.contentView = host
@@ -121,10 +122,15 @@ final class BuddyCornerController {
             let right = dock.listMaxX + Self.gap
             if left >= Self.tileOrigin.x {
                 x = f.minX + left                       // gap left of the battery tile
-            } else if right + Self.pillSize.width <= f.width - Self.tileOrigin.x {
+            } else if right + Self.pillSize.width <= f.width - 4 {
                 x = f.minX + right                      // Dock too wide: sit past the Trash
             }
         }
+        // On the right of the Dock the card would run off screen, so it grows
+        // leftward from the tile's right edge instead.
+        let trailing = x - f.minX > f.width / 2
+        if layout.trailing != trailing { layout.trailing = trailing }
+        if trailing { x += Self.pillSize.width - size.width }
         let frame = CGRect(x: x, y: f.minY + Self.tileOrigin.y, width: size.width, height: size.height)
         guard panel.frame != frame else { return }
         panel.setFrame(frame, display: true)
@@ -179,6 +185,11 @@ final class BuddyCornerController {
     }
 }
 
+/// Which side of the tile the card lines up with.
+private final class CornerLayout: ObservableObject {
+    @Published var trailing = false
+}
+
 /// Takes the first click even though the panel never becomes key, so a single
 /// click always opens the card.
 private final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
@@ -188,19 +199,21 @@ private final class FirstClickHostingView<Content: View>: NSHostingView<Content>
 /// Pill + (when open) the usage card stacked above it, pinned bottom-left.
 private struct BuddyCornerView: View {
     @EnvironmentObject var state: NotchState
+    @EnvironmentObject var layout: CornerLayout
     var toggle: () -> Void
     @State private var cardShown = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: layout.trailing ? .trailing : .leading, spacing: 8) {
             Spacer(minLength: 0)
             if cardShown {
                 UsagePopdown()
-                    .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .bottomLeading)))
+                    .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: layout.trailing ? .bottomTrailing : .bottomLeading)))
             }
             pill
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity,
+               alignment: layout.trailing ? .bottomTrailing : .bottomLeading)
         .onChange(of: state.usageOpen) { _, open in
             // Wait one tick when opening so the window has already grown.
             DispatchQueue.main.async {
