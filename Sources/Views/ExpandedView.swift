@@ -27,6 +27,11 @@ struct ExpandedPanel: View {
         .shadow(color: .black.opacity(0.35), radius: 22, y: 12)
     }
 
+    /// How far the floating buttons reach up into the padded content area, plus
+    /// a small gap: 26pt buttons inset 12pt from the tray edge, content inset
+    /// 14pt. Content that sits in the bottom-right corner leaves this much room.
+    static let buttonsClearance: CGFloat = 26 + 12 - 14 + 6
+
     /// Floating buttons: school panel and mirror, or exit back to the modules.
     private var mirrorToggle: some View {
         HStack(spacing: 6) {
@@ -122,7 +127,9 @@ private struct ExpandedContent: View {
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             if prefs.moduleNowPlaying {
-                NowPlayingView()
+                // With no sidebar the record lands in the bottom-right corner,
+                // under the tray buttons, so it stops short of them.
+                NowPlayingView(mediaBottomInset: hasSidebar ? 0 : ExpandedPanel.buttonsClearance)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
 

@@ -4,6 +4,9 @@ struct NowPlayingView: View {
     @EnvironmentObject var np: NowPlayingController
     @EnvironmentObject var prefs: Preferences
 
+    /// Room left under the record for anything floating over that corner.
+    var mediaBottomInset: CGFloat = 0
+
     var body: some View {
         if np.info.hasContent {
             playing
@@ -31,6 +34,7 @@ struct NowPlayingView: View {
             NowPlayingMedia(artwork: np.info.artwork, isPlaying: np.info.isPlaying)
                 .aspectRatio(1, contentMode: .fit)
                 .frame(maxHeight: .infinity)
+                .padding(.bottom, mediaBottomInset)
         }
     }
 
