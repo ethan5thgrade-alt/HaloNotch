@@ -1,4 +1,8 @@
 import Foundation
+import os
+
+/// Read with: log show --last 1h --predicate 'subsystem == "com.ethanstrauss.halonotch"'
+private let usageLog = Logger(subsystem: "com.ethanstrauss.halonotch", category: "usage")
 
 /// Reads your Claude plan usage (the same numbers Claude Code's /usage shows).
 /// Uses the Claude Code login already in the Keychain, read through
@@ -19,11 +23,25 @@ final class UsageService: ObservableObject {
     @Published private(set) var extraSpent: String?
     @Published private(set) var updatedAt: Date?
     @Published private(set) var error: String?
+    /// Two-word version of `error` for the card's footer ("Login expired").
+    @Published private(set) var errorShort: String?
     @Published private(set) var loading = false
+
+    /// Why the numbers on screen are old, or nil while they're current.
+    var staleReason: String? {
+        guard let at = updatedAt, Date().timeIntervalSince(at) > 10 * 60 else { return nil }
+        return errorShort
+    }
+
+    /// Dev aid: `--demo-usage-renew` treats the saved login as expired on the
+    /// first fetch, to exercise the renewal path without waiting for a real expiry.
+    private var forceRenew = CommandLine.arguments.contains("--demo-usage-renew")
 
     private var timer: Timer?
     /// Don't hit the API again until this time (set after a 429).
     private var backoffUntil = Date.distantPast
+    /// Last time the CLI was asked to renew the login (at most once per 15 min).
+    private var lastRenewAttempt = Date.distantPast
 
     /// Last good response, so the card fills instantly (also across relaunches).
     private static let cacheURL: URL = {
@@ -70,11 +88,27 @@ final class UsageService: ObservableObject {
 
     // MARK: - Fetch
 
-    private func fetch() {
-        guard let creds = Self.readCredentials() else {
-            finish(error: "Sign in to Claude Code first")
+    /// Runs off the main thread. `allowRenew` is false on the retry after a
+    /// renewal, so a login that stays rejected can't loop.
+    private func fetch(allowRenew: Bool = true) {
+        guard var creds = Self.readCredentials() else {
+            finish(error: "Sign in to Claude Code first", short: "Not signed in")
             return
         }
+        // The saved login lasts about 8 hours and only the terminal `claude`
+        // renews it; sessions in the desktop app don't. Renew it here instead
+        // of asking with a dead token (which also earns long 429s).
+        if creds.isExpired || forceRenew {
+            forceRenew = false
+            usageLog.notice("Saved Claude login expired, renewing")
+            guard allowRenew, renewLogin(),
+                  let fresh = Self.readCredentials(), !fresh.isExpired else {
+                finish(error: Self.expiredMessage, short: "Login expired")
+                return
+            }
+            creds = fresh
+        }
+        let plan = creds.plan
         var req = URLRequest(url: URL(string: "https://api.anthropic.com/api/oauth/usage")!)
         req.setValue("Bearer \(creds.token)", forHTTPHeaderField: "Authorization")
         req.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
@@ -83,21 +117,84 @@ final class UsageService: ObservableObject {
         URLSession.shared.dataTask(with: req) { [weak self] data, resp, err in
             guard let self else { return }
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-            if err != nil { return self.finish(error: "Offline") }
-            if code == 401 { return self.finish(error: "Login expired. Run claude once to refresh.") }
+            if err != nil { return self.finish(error: "Offline", short: "Offline") }
+            if code == 401 {
+                // Rejected before its expiry time: renew once and ask again.
+                // Off this queue, since the renewal blocks for a few seconds.
+                DispatchQueue.global(qos: .utility).async {
+                    if allowRenew, self.renewLogin() {
+                        self.fetch(allowRenew: false)
+                    } else {
+                        self.finish(error: Self.expiredMessage, short: "Login expired")
+                    }
+                }
+                return
+            }
             if code == 429 {
                 // Rate-limited: keep the last numbers on screen, try again later.
                 let wait = (resp as? HTTPURLResponse)?.value(forHTTPHeaderField: "retry-after")
                     .flatMap(Double.init) ?? 300
                 self.backoffUntil = Date().addingTimeInterval(max(wait, 60))
-                return self.finish(error: "Usage checks are rate-limited. Try again in a few minutes.")
+                return self.finish(error: "Usage checks are rate-limited. Try again in a few minutes.",
+                                   short: "Rate-limited")
             }
             guard code == 200, let data,
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                return self.finish(error: "Couldn't load usage (\(code))")
+                return self.finish(error: "Couldn't load usage (\(code))", short: "Error \(code)")
             }
-            self.parse(json, plan: creds.plan, at: Date(), save: true)
+            self.parse(json, plan: plan, at: Date(), save: true)
         }.resume()
+    }
+
+    private static let expiredMessage = "Login expired. Run claude once to refresh."
+
+    /// Has the Claude Code CLI renew its own saved login by making one tiny
+    /// no-tools Haiku call (about 700 tokens, ~5 s). The CLI does the token
+    /// refresh and the Keychain write, so this app never touches the refresh
+    /// token. Blocks; call off the main thread. At most once per 15 minutes.
+    private func renewLogin() -> Bool {
+        guard Date().timeIntervalSince(lastRenewAttempt) > 15 * 60 else { return false }
+        lastRenewAttempt = Date()
+        guard let cli = Self.claudeCLI else {
+            usageLog.error("Can't renew the login: no claude CLI found")
+            return false
+        }
+        let home = NSHomeDirectory()
+        let p = Process()
+        p.executableURL = cli
+        p.arguments = [
+            "-p", "ok", "--model", "haiku", "--tools", "", "--strict-mcp-config",
+            "--no-session-persistence", "--disable-slash-commands", "--setting-sources", "",
+            "--system-prompt", "Reply with the single word ok.", "--max-turns", "1",
+        ]
+        // Clean environment: no hooks, plugins or host-session settings ride along.
+        p.environment = [
+            "HOME": home, "USER": NSUserName(), "LOGNAME": NSUserName(),
+            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:\(home)/.local/bin",
+        ]
+        p.currentDirectoryURL = Self.cacheURL.deletingLastPathComponent()
+        p.standardInput = FileHandle.nullDevice
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        do { try p.run() } catch {
+            usageLog.error("claude CLI failed to launch: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+        let giveUp = DispatchWorkItem { if p.isRunning { p.terminate() } }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 45, execute: giveUp)
+        p.waitUntilExit()
+        giveUp.cancel()
+        let ok = p.terminationStatus == 0
+        usageLog.notice("Login renewal \(ok ? "succeeded" : "failed (exit \(p.terminationStatus))", privacy: .public)")
+        return ok
+    }
+
+    /// The terminal Claude Code CLI, wherever it's installed.
+    private static var claudeCLI: URL? {
+        let home = NSHomeDirectory()
+        return ["\(home)/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]
+            .first { FileManager.default.isExecutableFile(atPath: $0) }
+            .map { URL(fileURLWithPath: $0) }
     }
 
     private func parse(_ j: [String: Any], plan: String?, at: Date?, save: Bool) {
@@ -145,20 +242,34 @@ final class UsageService: ObservableObject {
             self.extraSpent = spent
             self.updatedAt = at
             self.error = nil
+            self.errorShort = nil
             self.loading = false
         }
     }
 
-    private func finish(error: String) {
+    private func finish(error: String, short: String) {
+        usageLog.notice("Fetch failed: \(error, privacy: .public)")
         DispatchQueue.main.async {
             self.error = error
+            self.errorShort = short
             self.loading = false
         }
     }
 
     // MARK: - Helpers
 
-    private static func readCredentials() -> (token: String, plan: String?)? {
+    private struct Credentials {
+        let token: String
+        let plan: String?
+        let expiresAt: Date?
+        /// Expired, or about to be within the next minute.
+        var isExpired: Bool {
+            guard let expiresAt else { return false }
+            return expiresAt.timeIntervalSinceNow < 60
+        }
+    }
+
+    private static func readCredentials() -> Credentials? {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/security")
         p.arguments = ["find-generic-password", "-s", "Claude Code-credentials", "-w"]
@@ -172,7 +283,9 @@ final class UsageService: ObservableObject {
               let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let o = j["claudeAiOauth"] as? [String: Any],
               let token = o["accessToken"] as? String, !token.isEmpty else { return nil }
-        return (token, o["subscriptionType"] as? String)
+        // `expiresAt` is milliseconds since 1970.
+        let expires = (o["expiresAt"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
+        return Credentials(token: token, plan: o["subscriptionType"] as? String, expiresAt: expires)
     }
 
     private static func planName(_ raw: String) -> String {

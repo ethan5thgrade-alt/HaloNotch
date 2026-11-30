@@ -88,9 +88,17 @@ struct UsagePopdown: View {
             }
             Spacer(minLength: 0)
             if let at = usage.updatedAt {
-                Text("Updated \(at.formatted(date: .omitted, time: .shortened))")
+                let time = at.formatted(date: .omitted, time: .shortened)
+                if let why = usage.staleReason {
+                    // Old numbers: say so, and why, instead of passing them off as current.
+                    Text("\(why) · \(time)")
+                        .foregroundStyle(Color.yellow.opacity(0.85))
+                } else {
+                    Text("Updated \(time)")
+                }
             }
         }
+        .lineLimit(1)
         .font(.system(size: 9.5, weight: .medium))
         .foregroundStyle(.white.opacity(0.4))
     }
