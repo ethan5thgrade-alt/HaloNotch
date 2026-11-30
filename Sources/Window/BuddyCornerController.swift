@@ -22,6 +22,7 @@ final class BuddyCornerController {
     private var dockWatch: Timer?
 
     private var panel: NotchPanel?
+    private var enabled = false
     private var outsideClick: Any?
     private var bag = Set<AnyCancellable>()
     private let state = NotchState.shared
@@ -40,6 +41,11 @@ final class BuddyCornerController {
         // The Dock re-centers as apps open and quit; follow it once its
         // slide animation settles.
         let ws = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification] {
+            ws.publisher(for: name)
+                .sink { [weak self] _ in self?.place() }
+                .store(in: &bag)
+        }
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
             ws.publisher(for: name)
                 .sink { [weak self] _ in
@@ -78,8 +84,8 @@ final class BuddyCornerController {
             p.contentView = container
             panel = p
         }
-        place()
-        panel?.orderFrontRegardless()
+        enabled = true
+        place()   // orders the panel in unless a full-screen app is in front
         // Keep the % on the tile fresh (cached value shows instantly).
         UsageService.shared.refresh()
         poll?.invalidate()
@@ -90,6 +96,7 @@ final class BuddyCornerController {
     }
 
     private func hide() {
+        enabled = false
         setOpen(false)
         poll?.invalidate()
         poll = nil
@@ -114,7 +121,16 @@ final class BuddyCornerController {
 
     /// Bottom-left of the notched screen's usable area (above the Dock).
     private func place() {
-        guard let panel else { return }
+        guard let panel, enabled else { return }
+        // Full-screen apps hide the Dock; the tile goes with it.
+        let hidden = Self.frontWindowIsFullScreen()
+        if hidden {
+            if state.usageOpen { setOpen(false) }
+            if panel.isVisible { panel.orderOut(nil) }
+            return
+        } else if !panel.isVisible {
+            panel.orderFrontRegardless()
+        }
         let screen = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main ?? NSScreen.screens[0]
         let f = screen.frame
         let size = state.usageOpen ? Self.openSize : Self.closedWindow
@@ -157,6 +173,21 @@ final class BuddyCornerController {
         guard let listX = point(list)?.x,
               let listW = size(list)?.width else { return nil }
         return (listX, listX + listW)
+    }
+
+    /// True when the frontmost app's focused window is in full screen (its own
+    /// Space, Dock hidden).
+    private static func frontWindowIsFullScreen() -> Bool {
+        guard AXIsProcessTrusted(),
+              let front = NSWorkspace.shared.frontmostApplication else { return false }
+        let app = AXUIElementCreateApplication(front.processIdentifier)
+        var win: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &win) == .success,
+              let win else { return false }
+        var fs: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(win as! AXUIElement, "AXFullScreen" as CFString, &fs) == .success
+        else { return false }
+        return (fs as? Bool) ?? false
     }
 
     private static func point(_ el: AXUIElement) -> CGPoint? {
