@@ -16,11 +16,8 @@ final class BuddyCornerController {
     /// Fallback spot on the Dock row (tile bottom 6pt above the screen edge,
     /// like the Dock's own tiles) when the Dock can't be read.
     private static let tileOrigin = CGPoint(x: 14, y: 6)
-    /// The Dock draws its battery + weather tiles at a fixed offset left of
-    /// its first app icon: battery starts 136pt left of it. Sit one tile gap
-    /// (10pt) left of the battery tile.
+    /// Space between the tile and the Dock, same as between the Dock's own tiles.
     private static let gap: CGFloat = 10
-    private static let offsetFromFirstApp: CGFloat = 136 + gap + 55
     private var poll: Timer?
     private var dockWatch: Timer?
 
@@ -73,7 +70,12 @@ final class BuddyCornerController {
             }).environmentObject(state).environmentObject(layout))
             host.sizingOptions = []
             host.autoresizingMask = [.width, .height]
-            p.contentView = host
+            // A plain container as the content view, so SwiftUI never tries to
+            // resize the panel itself (that raced our setFrame and crashed).
+            let container = NSView(frame: CGRect(origin: .zero, size: Self.pillSize))
+            host.frame = container.bounds
+            container.addSubview(host)
+            p.contentView = container
             panel = p
         }
         place()
@@ -118,13 +120,8 @@ final class BuddyCornerController {
         let size = state.usageOpen ? Self.openSize : Self.closedWindow
         var x = f.minX + Self.tileOrigin.x
         if let dock = Self.dockGeometry() {
-            let left = dock.firstItemX - Self.offsetFromFirstApp
-            let right = dock.listMaxX + Self.gap
-            if left >= Self.tileOrigin.x {
-                x = f.minX + left                       // gap left of the battery tile
-            } else if right + Self.pillSize.width <= f.width - 4 {
-                x = f.minX + right                      // Dock too wide: sit past the Trash
-            }
+            // Always just left of the Dock, one tile gap from its edge.
+            x = max(x, f.minX + dock.listX - Self.gap - Self.pillSize.width)
         }
         // On the right of the Dock the card would run off screen, so it grows
         // leftward from the tile's right edge instead.
@@ -136,11 +133,11 @@ final class BuddyCornerController {
         panel.setFrame(frame, display: true)
     }
 
-    /// Left edge of the Dock's first app icon and right edge of its item list
+    /// Left and right edges of the Dock's item list
     /// (screen points from the left), read through Accessibility. nil if that
     /// isn't allowed or the Dock is on the side.
     private static var lastTrusted: Bool?
-    private static func dockGeometry() -> (firstItemX: CGFloat, listMaxX: CGFloat)? {
+    private static func dockGeometry() -> (listX: CGFloat, listMaxX: CGFloat)? {
         let trusted = AXIsProcessTrusted()
         if trusted != lastTrusted {
             if lastTrusted == nil && !trusted {
@@ -157,13 +154,9 @@ final class BuddyCornerController {
         var kids: CFTypeRef?
         guard AXUIElementCopyAttributeValue(app, kAXChildrenAttribute as CFString, &kids) == .success,
               let list = (kids as? [AXUIElement])?.first else { return nil }
-        var items: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(list, kAXChildrenAttribute as CFString, &items) == .success,
-              let first = (items as? [AXUIElement])?.first else { return nil }
-        guard let firstX = point(first)?.x,
-              let listX = point(list)?.x,
+        guard let listX = point(list)?.x,
               let listW = size(list)?.width else { return nil }
-        return (firstX, listX + listW)
+        return (listX, listX + listW)
     }
 
     private static func point(_ el: AXUIElement) -> CGPoint? {
